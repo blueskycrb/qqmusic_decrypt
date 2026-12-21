@@ -1,0 +1,20 @@
+services:
+  qqmusic-web:
+    build: .
+    image: qqmusic-web:latest
+    container_name: qqmusic-web
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      MAX_FILE_MB: "500"
+      MAX_REQUEST_MB: "1024"
+      JOB_TTL_MINUTES: "60"
+      MAX_CONCURRENCY: "2"
+    volumes:
+      - qqmusic-data:/data
+    restart: unless-stopped
+
+volumes:
+  qqmusic-data:

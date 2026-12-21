@@ -1,3 +1,5 @@
 /target
 /output
 *.part
+web/target
+web/data

@@ -1,0 +1,22 @@
+[package]
+name = "qqmusic-web"
+version = "1.0.0"
+edition = "2024"
+description = "Self-hosted web service that decrypts QQ Music mflac / mgg files (batch upload & zip download)"
+
+# 独立于仓库根目录的 CLI crate，拥有自己的 Cargo.lock 与 Dockerfile
+[workspace]
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["multipart"] }
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "signal", "sync", "io-util", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+strip = true
+lto = "thin"

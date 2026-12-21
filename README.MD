@@ -5,9 +5,14 @@
 - `.mflac` → `.flac`
 - `.mgg` → `.ogg`
 
-原理是使用 Frida 附加到正在运行的 QQ 音乐进程，调用 `QQMusicCommon.dll` 中 `EncAndDesMediaFile` 的内置解码器读取明文，再流式写入本地文件；项目本身不包含任何解密算法或密钥。
+提供两种使用方式：
+
+1. **命令行版（Windows）**：使用 Frida 附加到正在运行的 QQ 音乐进程，调用 `QQMusicCommon.dll` 中 `EncAndDesMediaFile` 的内置解码器读取明文。
+2. **网页版（Docker）**：纯算法实现 QMC2 解密，不依赖 QQ 音乐客户端，支持批量上传与打包下载，可直接部署在 Linux 服务器。
 
 ## 功能特性
+
+### 命令行版
 
 - 自动查找 QQ 音乐进程（优先精确匹配 `QQMusic.exe`，跳过 helper / crash / service 等辅助进程）
 - 自动扫描默认下载目录 `~/Music/VipSongsDownload`，也支持自定义目录
@@ -17,7 +22,71 @@
 - 兼容 Frida 16 / 17
 - 支持 `--dry-run`、`--overwrite`、`--pid`、`--output` 等参数
 
-## 使用方法
+### 网页版
+
+- 浏览器批量上传 `.mflac` / `.mflac0` / `.mgg` / `.mgg0` / `.mgg1` / `.mggl` 等文件
+- 自动识别 V1 / QTag 内嵌密钥尾部；musicex 尾部可在页面填写 ekey 解密
+- 解密后校验文件头（`fLaC` / `OggS`），失败文件给出明确原因且不影响其他文件
+- 单个下载或一键打包 ZIP 下载（ZIP 仅 Store，不重复压缩）
+- 任务结果按 `JOB_TTL_MINUTES` 自动清理，支持并发限制与单文件 / 单请求大小限制
+- 提供 Dockerfile 与 docker-compose.yml，一条命令部署
+
+## 网页版（Docker 部署）
+
+> 网页版不使用 Frida，因此**不需要安装 QQ 音乐**，可以跑在任意 Linux Docker 主机上。
+
+### 快速开始
+
+```bash
+cd web
+docker compose up -d --build
+# 浏览器打开 http://localhost:8080
+```
+
+或者直接用 Docker：
+
+```bash
+cd web
+docker build -t qqmusic-web .
+docker run -d --name qqmusic-web -p 8080:8080 -v qqmusic-data:/data qqmusic-web
+```
+
+### 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8080` | 监听端口 |
+| `BIND_ADDR` | `0.0.0.0` | 监听地址 |
+| `DATA_DIR` | `/data` | 任务与输出文件存放目录（容器内） |
+| `MAX_FILE_MB` | `500` | 单个上传文件大小上限（MB） |
+| `MAX_REQUEST_MB` | `1024` | 单次请求总大小上限（MB） |
+| `JOB_TTL_MINUTES` | `60` | 任务结果保留时间（分钟），到期自动清理 |
+| `MAX_CONCURRENCY` | `2` | 同时进行的解密任务数 |
+
+### 接口
+
+- `GET /` 网页界面
+- `GET /api/health` 健康检查
+- `POST /api/decrypt` `multipart/form-data`：`files`（可多个）+ 可选 `ekey`
+- `GET /api/download/{job_id}/{index}` 下载单个文件
+- `GET /api/download/{job_id}/archive.zip` 打包下载全部成功文件
+
+### 关于 musicex
+
+QQ 音乐 ≥ 19.57 下载的部分文件使用 `musicex` 尾部，密钥不再内嵌在文件里，需要把对应的 ekey 填到页面「高级选项」中；旧版客户端下载的 V1 / QTag 尾部文件无需填写，直接上传即可。
+
+### 反向代理
+
+用 Nginx / Caddy 暴露服务时请放宽请求体大小限制，例如 Nginx：
+
+```nginx
+client_max_body_size 1024m;
+proxy_read_timeout 600s;
+```
+
+更多说明见 [web/README.md](web/README.md)。
+
+## 命令行版使用方法
 
 1. 打开并登录 QQ 音乐
 2. 在 QQ 音乐中下载想要的歌曲
@@ -75,17 +144,25 @@ qqmusic_des --pid 12345
 - **找不到导出符号 / 脚本加载失败**：QQ 音乐版本更新可能改动了 `QQMusicCommon.dll` 的导出符号，需要更新 `hook_qq_music.js`。
 - **下载目录不在默认位置**：使用 `--dir` 指定，或把目录拖拽到终端后复制路径。
 - **提示“已存在，跳过”**：默认不覆盖已有文件，需要重新解密时加 `--overwrite`。
+- **网页版提示 musicex 需要 ekey**：见上文「关于 musicex」。
 
 ## 从源码构建
 
 需要 Rust 1.85+（edition 2024）：
 
 ```bash
+# 命令行版
 cargo build --release
 cargo test
+
+# 网页版
+cd web
+cargo build --release
+cargo test
+cargo run --release   # 默认监听 0.0.0.0:8080
 ```
 
-产物位于 `target/release/qqmusic_des`（Windows 为 `qqmusic_des.exe`）。
+命令行版产物位于 `target/release/qqmusic_des`（Windows 为 `qqmusic_des.exe`）。
 
 ## 更新日志
 

@@ -1,3 +1,12 @@
+# 1.2.0
+#### Features
+- 新增 `web/` 网页版服务：纯算法实现 QMC2 解密（短密钥 Map / 长密钥 RC4 + 腾讯 TEA 密钥解析），不依赖 QQ 音乐客户端，可直接部署在 Linux Docker
+- 网页端支持批量上传 `.mflac` / `.mgg` 等文件、单文件下载与一键打包 ZIP 下载
+- 支持 V1 / QTag 内嵌密钥尾部自动识别；musicex 尾部可在页面「高级选项」填写 ekey 解密
+- 解密后校验文件头（`fLaC` / `OggS`），ekey 不匹配或文件损坏时给出明确错误
+- 提供 `web/Dockerfile` 与 `web/docker-compose.yml`，一条命令完成容器化部署
+- CI 新增 web 单元测试与 Docker 镜像构建验证
+
 # 1.1.0
 #### Features
 - 支持自定义 QQ 音乐下载目录（`--dir`，可重复指定）与输出目录（`--output`）

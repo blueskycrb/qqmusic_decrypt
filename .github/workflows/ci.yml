@@ -19,3 +19,14 @@ jobs:
         run: cargo build --release
       - name: Test
         run: cargo test
+
+  web:
+    name: Web service (test & Docker image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test web crate
+        run: cargo test --manifest-path web/Cargo.toml
+      - name: Build Docker image
+        run: docker build -t qqmusic-web:ci web
