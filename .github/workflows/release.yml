@@ -5,27 +5,30 @@ on:
     tags:
       - v[0-9]+.*
 
+permissions:
+  contents: write
+
 jobs:
   create-release:
     name: Create GitHub release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: taiki-e/create-gh-release-action@v1
         with:
-          changelog: ""
+          changelog: CHANGELOG.md
           branch: master
           title: "$version"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-
   upload-bins:
     name: "Upload release binaries"
     needs: create-release
     strategy:
+      fail-fast: false
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
@@ -39,12 +42,11 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - uses: taiki-e/upload-rust-binary-action@v1
         with:
           bin: qqmusic_des
           target: ${{ matrix.target }}
-          features: ${{ matrix.features || '' }}
           archive: $bin-$target-${{ matrix.os }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

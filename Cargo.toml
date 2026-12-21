@@ -1,10 +1,12 @@
 [package]
 name = "qqmusic_des"
-version = "0.1.0"
+version = "1.1.0"
 edition = "2024"
+description = "Decrypt QQ Music mflac / mgg files by reusing the in-process decoder via Frida"
 
 [dependencies]
-frida = { version = "0.16" ,features = ["auto-download"]}
 anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+frida = { version = "0.17", features = ["auto-download"] }
 md5 = "0.8"
 serde_json = "1"
