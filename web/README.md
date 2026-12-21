@@ -2,7 +2,54 @@
 
 QQ 音乐加密文件（`.mflac` / `.mgg`）解密网页版：批量上传、纯算法解密、单个下载或一键打包 ZIP。
 
-与仓库根目录的 Frida 版 CLI 不同，这个服务**不需要安装 QQ 音乐客户端**，可以直接跑在 Linux Docker 容器里。
+与仓库根目录的 Frida 版 CLI 不同，这个服务**不需要安装 QQ 音乐客户端**，可以直接跑在 Linux 服务器 / Docker 容器里。
+
+## 一键部署（推荐）
+
+在服务器上执行（需要 Docker，建议 root 或已加入 docker 组）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | bash
+```
+
+脚本会自动完成：
+
+1. 检查 Docker 环境
+2. 优先拉取预构建镜像 `ghcr.io/blueskycrb/qqmusic-decrypt-web:latest`
+3. 如果拉取失败（例如镜像不可访问），自动下载源码并在服务器上本地构建
+4. 创建数据卷、启动容器并做健康检查，最后打印访问地址
+
+部署完成后浏览器打开 `http://<服务器IP>:8080` 即可使用。
+
+### 自定义端口 / 目录
+
+```bash
+# 换端口
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=9000 bash
+
+# 数据目录改为宿主机路径
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | DATA_DIR=/opt/qqmusic-data bash
+
+# 强制从源码构建（不拉镜像）
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | MODE=build bash
+```
+
+重复执行同一条命令即可升级 / 重建容器，数据卷会保留。
+
+### 直接用预构建镜像（不跑脚本）
+
+```bash
+docker run -d --name qqmusic-web --restart unless-stopped \
+  -p 8080:8080 -v qqmusic-web-data:/data \
+  ghcr.io/blueskycrb/qqmusic-decrypt-web:latest
+```
+
+### 用 docker compose 从本地源码构建
+
+```bash
+cd web
+docker compose up -d --build
+```
 
 ## 原理
 
@@ -13,21 +60,6 @@ QQ 音乐加密文件（`.mflac` / `.mgg`）解密网页版：批量上传、纯
 - musicex 尾部（QQ 音乐 ≥ 19.57）：密钥不内嵌，需要在页面「高级选项」填写 ekey
 
 解密结果会校验文件头（`fLaC` / `OggS`），ekey 不匹配时直接报错，不会输出损坏文件。
-
-## 快速开始
-
-```bash
-cd web
-docker compose up -d --build
-# 浏览器打开 http://localhost:8080
-```
-
-或者不用 compose：
-
-```bash
-docker build -t qqmusic-web .
-docker run -d --name qqmusic-web -p 8080:8080 -v qqmusic-data:/data qqmusic-web
-```
 
 ## 环境变量
 
@@ -49,6 +81,15 @@ docker run -d --name qqmusic-web -p 8080:8080 -v qqmusic-data:/data qqmusic-web
 - `GET /api/download/{job_id}/{index}` 下载单个文件
 - `GET /api/download/{job_id}/archive.zip` 打包下载全部成功文件
 
+## 常用运维命令
+
+```bash
+docker logs -f qqmusic-web          # 查看日志
+docker stop qqmusic-web             # 停止
+docker rm -f qqmusic-web            # 删除容器（数据卷保留）
+docker volume rm qqmusic-web-data   # 清理数据卷
+```
+
 ## 本地开发
 
 ```bash
@@ -60,4 +101,5 @@ cargo run --release
 
 - 输出目录中的文件按任务保留 `JOB_TTL_MINUTES` 分钟，到期后由后台任务清理。
 - 反向代理（Nginx / Caddy）部署时请放宽请求体大小限制，例如 Nginx 设置 `client_max_body_size 1024m;`。
+- 内网服务器若无法访问 GitHub / Docker Hub / crates.io，可在外网机器执行 `docker build -t qqmusic-web:local web` 后 `docker save` 导入内网，再 `docker run`。
 - 本项目仅供个人学习与已购音乐格式转换使用，请勿分发受版权保护的内容。

@@ -1,6 +1,6 @@
 [package]
 name = "qqmusic_des"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2024"
 description = "Decrypt QQ Music mflac / mgg files by reusing the in-process decoder via Frida"
 

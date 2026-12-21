@@ -35,20 +35,41 @@
 
 > 网页版不使用 Frida，因此**不需要安装 QQ 音乐**，可以跑在任意 Linux Docker 主机上。
 
-### 快速开始
+### 一键部署（推荐）
+
+在服务器上执行下面这一条命令即可（需要 Docker）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | bash
+```
+
+脚本会优先拉取预构建镜像 `ghcr.io/blueskycrb/qqmusic-decrypt-web:latest`，拉取失败时自动下载源码在服务器上构建，然后创建数据卷、启动容器并做健康检查。完成后浏览器打开 `http://<服务器IP>:8080` 即可使用。
+
+```bash
+# 换端口 / 指定宿主机数据目录 / 强制源码构建
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=9000 bash
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | DATA_DIR=/opt/qqmusic-data bash
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | MODE=build bash
+```
+
+重复执行同一条命令即可升级 / 重建容器，数据卷保留。
+
+### 其他部署方式
+
+直接用预构建镜像：
+
+```bash
+docker run -d --name qqmusic-web --restart unless-stopped \
+  -p 8080:8080 -v qqmusic-web-data:/data \
+  ghcr.io/blueskycrb/qqmusic-decrypt-web:latest
+```
+
+用 docker compose 从本地源码构建：
 
 ```bash
 cd web
 docker compose up -d --build
 # 浏览器打开 http://localhost:8080
-```
-
-或者直接用 Docker：
-
-```bash
-cd web
-docker build -t qqmusic-web .
-docker run -d --name qqmusic-web -p 8080:8080 -v qqmusic-data:/data qqmusic-web
 ```
 
 ### 环境变量

@@ -1,3 +1,9 @@
+# 1.2.1
+#### Features
+- 新增 `web/deploy.sh` 一键部署脚本：自动检查 Docker、优先拉取预构建镜像、失败时自动下载源码构建、启动容器并做健康检查，支持 `PORT` / `DATA_DIR` / `MODE` 等环境变量
+- 新增 `docker-publish` 工作流：master 与 tag 自动构建并推送多平台镜像到 GHCR（`ghcr.io/blueskycrb/qqmusic-decrypt-web`）
+- README 增加内网服务器一键部署说明与运维命令
+
 # 1.2.0
 #### Features
 - 新增 `web/` 网页版服务：纯算法实现 QMC2 解密（短密钥 Map / 长密钥 RC4 + 腾讯 TEA 密钥解析），不依赖 QQ 音乐客户端，可直接部署在 Linux Docker
