@@ -43,11 +43,11 @@
 curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | bash
 ```
 
-脚本会优先拉取预构建镜像 `ghcr.io/blueskycrb/qqmusic-decrypt-web:latest`，拉取失败时自动下载源码在服务器上构建，然后创建数据卷、启动容器并做健康检查。完成后浏览器打开 `http://<服务器IP>:8080` 即可使用。
+脚本会优先拉取预构建镜像 `ghcr.io/blueskycrb/qqmusic-decrypt-web:latest`，拉取失败时自动下载源码在服务器上构建，然后创建数据卷、启动容器并做健康检查。完成后浏览器打开 `http://<服务器IP>:38880` 即可使用。
 
 ```bash
 # 换端口 / 指定宿主机数据目录 / 强制源码构建
-curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=9000 bash
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=18888 bash
 curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | DATA_DIR=/opt/qqmusic-data bash
 curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | MODE=build bash
 ```
@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/w
 
 ```bash
 docker run -d --name qqmusic-web --restart unless-stopped \
-  -p 8080:8080 -v qqmusic-web-data:/data \
+  -p 38880:8080 -v qqmusic-web-data:/data \
   ghcr.io/blueskycrb/qqmusic-decrypt-web:latest
 ```
 
@@ -69,14 +69,14 @@ docker run -d --name qqmusic-web --restart unless-stopped \
 ```bash
 cd web
 docker compose up -d --build
-# 浏览器打开 http://localhost:8080
+# 浏览器打开 http://localhost:38880
 ```
 
 ### 环境变量
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `PORT` | `8080` | 监听端口 |
+| `PORT` | `38880` | 对外监听端口（deploy.sh 默认值，被占用会自动顺延） |
 | `BIND_ADDR` | `0.0.0.0` | 监听地址 |
 | `DATA_DIR` | `/data` | 任务与输出文件存放目录（容器内） |
 | `MAX_FILE_MB` | `500` | 单个上传文件大小上限（MB） |

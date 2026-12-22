@@ -4,7 +4,7 @@ services:
     image: qqmusic-web:latest
     container_name: qqmusic-web
     ports:
-      - "8080:8080"
+      - "38880:8080"
     environment:
       PORT: "8080"
       DATA_DIR: /data

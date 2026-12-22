@@ -3,11 +3,11 @@
 #
 # 用法（任选其一）：
 #   curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=9000 bash
+#   curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=18888 bash
 #   cd web && bash deploy.sh
 #
 # 可选环境变量：
-#   PORT=8080                对外端口
+#   PORT=38880               对外端口（默认 38880；若被占用会自动顺延到下一个空闲端口）
 #   CONTAINER=qqmusic-web    容器名
 #   VOLUME=qqmusic-web-data  命名数据卷（默认使用命名卷）
 #   DATA_DIR=/opt/qq-data    改为宿主机目录挂载（设置后忽略 VOLUME）
@@ -23,7 +23,8 @@ set -euo pipefail
 
 IMAGE="${IMAGE:-ghcr.io/blueskycrb/qqmusic-decrypt-web:latest}"
 CONTAINER="${CONTAINER:-qqmusic-web}"
-PORT="${PORT:-8080}"
+PORT="${PORT:-38880}"
+REQUESTED_PORT="$PORT"
 VOLUME="${VOLUME:-qqmusic-web-data}"
 DATA_DIR="${DATA_DIR:-}"
 MODE="${MODE:-auto}"
@@ -51,6 +52,28 @@ need_docker() {
   if ! docker info >/dev/null 2>&1; then
     die "Docker 服务未运行，或当前用户没有权限。请用 root 运行，或执行：sudo bash deploy.sh（或把当前用户加入 docker 组）"
   fi
+}
+
+port_in_use() {
+  local p="$1"
+  if (exec 3<>"/dev/tcp/127.0.0.1/${p}") 2>/dev/null; then
+    return 0
+  fi
+  return 1
+}
+
+# 从给定端口开始找第一个空闲端口（最多往后找 30 个）
+pick_port() {
+  local start="$1"
+  local i p
+  for i in $(seq 0 30); do
+    p=$((start + i))
+    if ! port_in_use "$p"; then
+      printf '%s' "$p"
+      return 0
+    fi
+  done
+  return 1
 }
 
 download() {
@@ -140,26 +163,62 @@ main() {
     log "数据卷: ${VOLUME} -> /data"
   fi
 
-  log "启动容器 $CONTAINER（端口 ${PORT} -> 8080）..."
-  if ! docker run -d \
-      --name "$CONTAINER" \
-      --restart unless-stopped \
-      -p "${PORT}:8080" \
-      -e PORT=8080 \
-      -e DATA_DIR=/data \
-      -e "MAX_FILE_MB=${MAX_FILE_MB}" \
-      -e "MAX_REQUEST_MB=${MAX_REQUEST_MB}" \
-      -e "JOB_TTL_MINUTES=${JOB_TTL_MINUTES}" \
-      -e "MAX_CONCURRENCY=${MAX_CONCURRENCY}" \
-      "${mount_args[@]}" \
-      "$run_image" >/dev/null; then
-    die "容器启动失败，请检查端口 ${PORT} 是否被占用（可用 PORT=9000 重新执行），或运行 docker logs $CONTAINER 查看原因"
+  local port="$PORT"
+  if port_in_use "$port"; then
+    warn "端口 ${port} 已被占用，自动寻找空闲端口..."
+    local picked
+    picked="$(pick_port $((port + 1)) || true)"
+    if [ -n "$picked" ]; then
+      port="$picked"
+      log "改用空闲端口: ${port}"
+    else
+      die "端口 ${port} 已被占用，且附近没有找到空闲端口，请用 PORT=18888 重新执行"
+    fi
+  fi
+
+  local started=0 err="" attempt=0
+  while [ "$attempt" -lt 5 ]; do
+    log "启动容器 $CONTAINER（端口 ${port} -> 8080）..."
+    if err="$(docker run -d \
+        --name "$CONTAINER" \
+        --restart unless-stopped \
+        -p "${port}:8080" \
+        -e PORT=8080 \
+        -e DATA_DIR=/data \
+        -e "MAX_FILE_MB=${MAX_FILE_MB}" \
+        -e "MAX_REQUEST_MB=${MAX_REQUEST_MB}" \
+        -e "JOB_TTL_MINUTES=${JOB_TTL_MINUTES}" \
+        -e "MAX_CONCURRENCY=${MAX_CONCURRENCY}" \
+        "${mount_args[@]}" \
+        "$run_image" 2>&1 >/dev/null)"; then
+      started=1
+      break
+    fi
+    case "$err" in
+      *"port is already allocated"*|*"address already in use"*|*"port is already in use"*)
+        local next
+        next="$(pick_port $((port + 1)) || true)"
+        if [ -z "$next" ]; then
+          break
+        fi
+        warn "端口 ${port} 被占用，改用端口 ${next}"
+        port="$next"
+        attempt=$((attempt + 1))
+        docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  if [ "$started" -ne 1 ]; then
+    die "容器启动失败：${err:-未知错误}。可执行 PORT=18888 重新运行，或运行 docker logs $CONTAINER 查看原因"
   fi
 
   local healthy=0
   if command -v curl >/dev/null 2>&1; then
     for _ in $(seq 1 30); do
-      if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+      if curl -fsS --max-time 2 "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1; then
         healthy=1
         break
       fi
@@ -180,8 +239,11 @@ main() {
   else
     printf '容器已启动，但健康检查暂未通过，请稍后查看日志：docker logs -f %s\n' "$CONTAINER"
   fi
-  printf '  本机访问 : http://127.0.0.1:%s\n' "$PORT"
-  printf '  内网访问 : http://%s:%s\n' "$ip" "$PORT"
+  printf '  本机访问 : http://127.0.0.1:%s\n' "$port"
+  printf '  内网访问 : http://%s:%s\n' "$ip" "$port"
+  if [ "$port" != "$REQUESTED_PORT" ]; then
+    printf '  端口说明 : 端口 %s 被占用，已自动改用 %s（也可用 PORT=<端口> 自行指定）\n' "$REQUESTED_PORT" "$port"
+  fi
   printf '  使用镜像 : %s\n' "$run_image"
   printf '  查看日志 : docker logs -f %s\n' "$CONTAINER"
   printf '  停止服务 : docker stop %s\n' "$CONTAINER"

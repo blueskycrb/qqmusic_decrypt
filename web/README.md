@@ -19,13 +19,13 @@ curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/w
 3. 如果拉取失败（例如镜像不可访问），自动下载源码并在服务器上本地构建
 4. 创建数据卷、启动容器并做健康检查，最后打印访问地址
 
-部署完成后浏览器打开 `http://<服务器IP>:8080` 即可使用。
+部署完成后浏览器打开 `http://<服务器IP>:38880` 即可使用。
 
 ### 自定义端口 / 目录
 
 ```bash
 # 换端口
-curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=9000 bash
+curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | PORT=18888 bash
 
 # 数据目录改为宿主机路径
 curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/web/deploy.sh | DATA_DIR=/opt/qqmusic-data bash
@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/blueskycrb/qqmusic_decrypt/master/w
 
 ```bash
 docker run -d --name qqmusic-web --restart unless-stopped \
-  -p 8080:8080 -v qqmusic-web-data:/data \
+  -p 38880:8080 -v qqmusic-web-data:/data \
   ghcr.io/blueskycrb/qqmusic-decrypt-web:latest
 ```
 
@@ -65,7 +65,7 @@ docker compose up -d --build
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `PORT` | `8080` | 监听端口 |
+| `PORT` | `38880` | 对外监听端口（deploy.sh 默认值，被占用会自动顺延） |
 | `BIND_ADDR` | `0.0.0.0` | 监听地址 |
 | `DATA_DIR` | `/data` | 任务与输出文件存放目录（容器内） |
 | `MAX_FILE_MB` | `500` | 单个上传文件大小上限（MB） |

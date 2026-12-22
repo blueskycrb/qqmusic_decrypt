@@ -1,3 +1,9 @@
+# 1.2.2
+#### Fixes
+- `web/deploy.sh` 默认对外端口由 `8080` 改为冷门端口 `38880`，避免与常见服务冲突（容器内仍监听 8080）
+- 端口被占用时不再直接失败：启动前探测并自动顺延到下一个空闲端口，`docker run` 报 `port is already allocated` 时也会自动换端口重试，并提示实际使用的端口
+- `web/docker-compose.yml` 宿主机端口同步改为 `38880`
+
 # 1.2.1
 #### Features
 - 新增 `web/deploy.sh` 一键部署脚本：自动检查 Docker、优先拉取预构建镜像、失败时自动下载源码构建、启动容器并做健康检查，支持 `PORT` / `DATA_DIR` / `MODE` 等环境变量
